@@ -27,6 +27,7 @@
       "idleGraceSeconds": 300,
       "pauseInFullscreen": false,
       "strictMode": false,
+      "soundOnBreakEnd": false,
       "preNotifySeconds": 0,
       "showCountdown": true
     },
@@ -84,6 +85,13 @@
         "type": "boolean",
         "label": "Strict mode",
         "description": "Remove the skip key from the break screen. The break runs its full length.",
+        "defaultValue": false
+      },
+      {
+        "key": "soundOnBreakEnd",
+        "type": "boolean",
+        "label": "Sound when a break ends",
+        "description": "Play a short chime when the break screen runs out, so you know to look back.",
         "defaultValue": false
       },
       {

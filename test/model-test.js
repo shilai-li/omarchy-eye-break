@@ -408,6 +408,24 @@ check("the tooltip names the state, then the facts, then the clicks", () => {
   eq(M.tooltipFor("due", 0, 20, 30).split("\n")[0], "Eye break due")
 })
 
+// ------------------------------------------------------------ break screen
+
+check("keys typed as the break screen appears are swallowed", () => {
+  eq(M.breakKeyLive(T0, T0), false, "the same instant")
+  eq(M.breakKeyLive(T0, T0 + M.BREAK_KEY_GRACE_MS - 1), false, "inside the grace")
+  eq(M.breakKeyLive(T0, T0 + M.BREAK_KEY_GRACE_MS), true, "grace over")
+})
+
+check("down only takes back what up added", () => {
+  const step = M.BREAK_STEP_MS
+  eq(M.stepBreakExtra(0, 1), step, "up adds a step")
+  eq(M.stepBreakExtra(step, 1), 2 * step, "up stacks")
+  eq(M.stepBreakExtra(2 * step, -1), step, "down removes a step")
+  eq(M.stepBreakExtra(0, -1), 0, "never below the configured length")
+  eq(M.stepBreakExtra(step / 2, -1), 0, "a partial step clamps to zero")
+  eq(M.stepBreakExtra("junk", 1), step, "garbage reads as nothing added")
+})
+
 // -------------------------------------------------------------------- done
 
 if (failures.length > 0) {

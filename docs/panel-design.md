@@ -26,7 +26,7 @@ file are not touched.
 | Control | Shape | Why |
 |---|---|---|
 | The countdown | One large card | It is the thing being watched, like the preview in Studio Effects. |
-| Timer, Idle pause, Fullscreen, Strict | Tiles with a round disc, filled with the accent when on | They decide whether the clock runs or a break may interrupt. |
+| Timer, Idle pause, Fullscreen, Strict, Sound | Tiles with a round disc, filled with the accent when on | They decide whether the clock runs or a break may interrupt. |
 | Interval, break length | Capsules that fill | Amounts |
 | Break now, Skip, clear history | Buttons in one row | Actions, not state |
 | Today's breaks per hour | Small columns, filled | An amount over time, drawn as a length |
@@ -48,7 +48,9 @@ file are not touched.
    an empty chart does not read as a working one (§6). Empty hours keep a stub
    so the span still reads as a span.
 5. **Schedule.** `Every` and `Look away for`, as capsules.
-6. **Fullscreen and Strict.** Two more tiles.
+6. **Fullscreen and Strict.** Two more tiles, then **Sound** at full width.
+   It is about how a break ends, not whether one may interrupt, and a row of
+   three would cut off every label.
 7. **Actions.** Break now, Skip, and a clear-history icon button. Skip is
    hidden in strict mode and the row divides by one fewer.
 8. **Key chips.** Under a separator.

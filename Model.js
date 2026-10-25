@@ -32,6 +32,13 @@ var STALE_GRACE_MS = 5 * MS_PER_MINUTE
 // is only evidence of input once this wait has elapsed without an idle report.
 var IDLE_PROBE_WAIT_MS = 2500
 
+// The break screen takes the keyboard mid-sentence. Keys that land this soon
+// after it appears were aimed at the window it covered, not at the overlay.
+var BREAK_KEY_GRACE_MS = 1000
+
+// What one press of up or down adds to, or takes back from, a break in flight.
+var BREAK_STEP_MS = 20000
+
 // Eight levels of vertical block. btop draws its per-core history this way
 // and the glyphs are in every Nerd Font, so the graph costs nothing beyond
 // the string it renders into.
@@ -479,6 +486,25 @@ function hourAxis(startHour, span, step) {
   return out
 }
 
+// ------------------------------------------------------------ break screen
+
+// Whether a key on the break screen is meant for it. Swallowing early keys
+// rather than acting on them is what stops typing from skipping or
+// lengthening a break nobody asked about.
+function breakKeyLive(startedAt, now) {
+  return sanitizeTime(now, 0) - sanitizeTime(startedAt, 0) >= BREAK_KEY_GRACE_MS
+}
+
+// Time added to the break in flight, one step at a time. Down only takes back
+// what up added: the configured length is the floor, so it cannot become a
+// slower skip, which strict mode would otherwise leak.
+function stepBreakExtra(extraMs, direction) {
+  var current = Math.max(0, Number(extraMs) || 0)
+  if (direction > 0) return current + BREAK_STEP_MS
+  if (direction < 0) return Math.max(0, current - BREAK_STEP_MS)
+  return current
+}
+
 // --------------------------------------------------------------- rendering
 //
 // String builders, not widgets. They rely on the shell font being monospace
@@ -603,6 +629,8 @@ if (typeof module !== "undefined") {
     MS_PER_DAY: MS_PER_DAY,
     STALE_GRACE_MS: STALE_GRACE_MS,
     IDLE_PROBE_WAIT_MS: IDLE_PROBE_WAIT_MS,
+    BREAK_KEY_GRACE_MS: BREAK_KEY_GRACE_MS,
+    BREAK_STEP_MS: BREAK_STEP_MS,
     SPARK_LEVELS: SPARK_LEVELS,
     clampInt: clampInt,
     intervalMinutes: intervalMinutes,
@@ -635,6 +663,8 @@ if (typeof module !== "undefined") {
     beginBreak: beginBreak,
     recordBreak: recordBreak,
     postpone: postpone,
+    breakKeyLive: breakKeyLive,
+    stepBreakExtra: stepBreakExtra,
     clearHistory: clearHistory,
     startOfDay: startOfDay,
     statsFor: statsFor,

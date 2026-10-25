@@ -46,6 +46,7 @@ Panel {
   readonly property int idleGraceSeconds: host ? host.idleGraceSeconds : 300
   readonly property bool pauseInFullscreen: host ? host.pauseInFullscreen : false
   readonly property bool strictMode: host ? host.strictMode : false
+  readonly property bool soundOnBreakEnd: host ? host.soundOnBreakEnd : false
 
   readonly property string status: Model.statusOf(state, intervalMs, now)
   readonly property bool running: status === "running" || status === "due"
@@ -120,7 +121,7 @@ Panel {
   readonly property var cursorRows: {
     var rows = ["timer", "idle"]
     if (root.collapsed) return rows
-    rows.push("interval", "breakLength", "fullscreen", "strict", "breakNow")
+    rows.push("interval", "breakLength", "fullscreen", "strict", "sound", "breakNow")
     if (!root.strictMode) rows.push("skip")
     rows.push("clear")
     return rows
@@ -199,6 +200,7 @@ Panel {
     else if (row === "idle") root.flipFlag("pauseWhenIdle", root.pauseWhenIdle)
     else if (row === "fullscreen") root.flipFlag("pauseInFullscreen", root.pauseInFullscreen)
     else if (row === "strict") root.flipFlag("strictMode", root.strictMode)
+    else if (row === "sound") root.flipFlag("soundOnBreakEnd", root.soundOnBreakEnd)
     else if (row === "breakNow") root.breakNow()
     else if (row === "skip") root.act("skipCycle")
     else if (row === "clear") root.act("resetHistory")
@@ -221,6 +223,7 @@ Panel {
     else if (key === "i") root.flipFlag("pauseWhenIdle", root.pauseWhenIdle)
     else if (key === "f") root.flipFlag("pauseInFullscreen", root.pauseInFullscreen)
     else if (key === "m") root.flipFlag("strictMode", root.strictMode)
+    else if (key === "a") root.flipFlag("soundOnBreakEnd", root.soundOnBreakEnd)
     else if (key === "+" || key === "=") root.stepInterval(5)
     else if (key === "-" || key === "_") root.stepInterval(-5)
     else if (key === "]") root.stepBreak(5)
@@ -1040,6 +1043,20 @@ Panel {
               status: root.strictMode ? "No skipping" : "Off"
               onActivated: root.flipFlag("strictMode", root.strictMode)
             }
+          }
+
+          // ---- How a break ends. Not about whether one may interrupt, so it
+          //      sits under that pair rather than making it a row of three,
+          //      where every label would be cut off.
+          PowerTile {
+            width: parent.width
+            visible: !root.collapsed
+            rowName: "sound"
+            label: "Sound"
+            glyph: "\u{F057E}"
+            on: root.soundOnBreakEnd
+            status: root.soundOnBreakEnd ? "Chimes when a break ends" : "Silent"
+            onActivated: root.flipFlag("soundOnBreakEnd", root.soundOnBreakEnd)
           }
 
           // ---- Actions. Skip drops out in strict mode, so the row divides by

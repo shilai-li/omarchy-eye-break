@@ -91,6 +91,7 @@ clock runs, capsules that fill for amounts.
 - **Every** and **Look away for.** Capsules you can drag, step with the arrow
   keys or roll the wheel over. A drag writes once, when you let go.
 - **Fullscreen and Strict.** Two more tiles.
+- **Sound.** A full-width tile: chime when a break runs out, or stay silent.
 - **Break now, Skip, clear history.** Skip is hidden in strict mode.
 
 While the timer is off the panel shrinks to the countdown card, the two tiles
@@ -109,6 +110,7 @@ and a note about what resumes it. Nothing else in it does anything then.
 | `i` | toggle idle pause |
 | `f` | toggle pause-in-fullscreen |
 | `m` | toggle strict mode |
+| `a` | toggle the end-of-break sound |
 | `r` | clear the history |
 | `tab` / `shift+tab` | walk to the neighbouring bar panel |
 | `esc` | close |
@@ -121,13 +123,19 @@ screen is not a break.
 ![Eye Break fullscreen break overlay](assets/fullscreen.png)
 
 A red `LOOK AWAY` badge, the countdown, a bar that fills as the break runs, and
-two buttons that show their keys: `esc` **Skip** and `space` **+20 s**.
+buttons that show their keys: `esc` **Skip** and `↑` **+20 s**, plus `↓`
+**−20 s** once you have added time. Keys pressed in the first second are
+ignored, so typing that was meant for the window underneath does nothing.
 
 It dismisses itself when the countdown lands; you never have to click anything.
 `esc` skips (recorded as a skip), and so does clicking **Skip**. Clicking
-**+20 s** adds time; any other click is ignored. With **strict mode** on, the
-Skip button is replaced by a note and `esc` does nothing. `space` still adds 20
-seconds.
+**+20 s** adds time; any other click is ignored. `↓` only takes back time `↑`
+added, never below the break length. With **strict mode** on, the Skip button
+is replaced by a note and `esc` does nothing. `↑` still adds 20 seconds.
+
+With **Sound** on, a soft pop (`message.oga` from the freedesktop sound
+theme, played with `pw-play`) marks a break that ran its full length. A skip
+stays silent.
 
 ---
 
@@ -145,6 +153,7 @@ Editable from **Setup → Bar**, or by hand in the widget's entry under
 | `idleGraceSeconds` | `300` | seconds without input before you count as away (10–3600) |
 | `pauseInFullscreen` | `false` | don't interrupt a fullscreen window; retried a minute later |
 | `strictMode` | `false` | remove the skip key from the break screen |
+| `soundOnBreakEnd` | `false` | chime when a break runs out |
 | `preNotifySeconds` | `0` | seconds of warning as a desktop notification; `0` is off |
 
 Every value is clamped rather than rejected — a hand-edited `0` gives you the

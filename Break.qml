@@ -28,6 +28,7 @@ Item {
   property bool opened: false
   property int breakSeconds: 20
   property bool strict: false
+  property bool sound: false
 
   // Handed over in the summon payload so the overlay writes to the same file
   // the bar widget reads. Defaulted so `omarchy-shell shell summon
@@ -37,9 +38,10 @@ Item {
   property real startedAt: 0
   property real now: 0
 
-  // Space adds time to the break in flight without touching the setting. It
-  // is the one control that makes a break longer rather than shorter, which
-  // is the direction worth making easy.
+  // Up adds time to the break in flight without touching the setting, and
+  // down takes it back. Longer is the direction worth making easy. Neither is
+  // space: the overlay can land mid-sentence, and every space typed into it
+  // used to make the break longer.
   property real extraMs: 0
 
   readonly property real totalMs: Math.max(1, breakSeconds * 1000 + extraMs)
@@ -137,6 +139,7 @@ Item {
 
     root.breakSeconds = Model.breakSeconds(payload.seconds)
     root.strict = payload.strict === true
+    root.sound = payload.sound === true
     if (payload.statePath) root.statePath = String(payload.statePath)
 
     root.extraMs = 0
@@ -157,16 +160,27 @@ Item {
     root.finish("skipped")
   }
 
-  function extend() {
+  function extend(direction) {
     if (!root.opened) return
-    root.extraMs += 20000
+    root.extraMs = Model.stepBreakExtra(root.extraMs, direction)
   }
 
   function finish(outcome) {
     if (!root.opened) return
     root.opened = false
     root.recordOutcome(outcome)
+    // Only a break that ran out says "look back now". A skip was a key the
+    // user just pressed, so they already know. Ahead of dismiss(), which may
+    // tear this surface down before the next line runs.
+    if (outcome === "taken" && root.sound) root.chime()
     root.dismiss()
+  }
+
+  // The freedesktop theme ships with every desktop that has PipeWire, so this
+  // needs nothing installed. A missing player or file fails silently, which
+  // is right for something the break never depended on.
+  function chime() {
+    Util.execArgv(["pw-play", "/usr/share/sounds/freedesktop/stereo/message.oga"])
   }
 
   // The overlay, not the widget, is what knows how the break actually ended,
@@ -185,11 +199,20 @@ Item {
   }
 
   function handleKey(event) {
+    // Accepted but ignored: a key still on its way from the covered window
+    // must not reach it either.
+    if (!Model.breakKeyLive(root.startedAt, Date.now())) {
+      event.accepted = true
+      return
+    }
     if (event.key === Qt.Key_Escape) {
       root.skip()
       event.accepted = true
-    } else if (event.key === Qt.Key_Space) {
-      root.extend()
+    } else if (event.key === Qt.Key_Up) {
+      root.extend(1)
+      event.accepted = true
+    } else if (event.key === Qt.Key_Down) {
+      root.extend(-1)
       event.accepted = true
     }
   }
@@ -347,7 +370,7 @@ Item {
               onActivated: root.skip()
             }
 
-            // Strict mode takes the skip away and says so. Space still adds
+            // Strict mode takes the skip away and says so. Up still adds
             // time: the one control that makes a break longer.
             Rectangle {
               visible: root.strict
@@ -381,9 +404,17 @@ Item {
             }
 
             KeyButton {
-              key: "space"
+              key: "↑"
               text: "+20 s"
-              onActivated: root.extend()
+              onActivated: root.extend(1)
+            }
+
+            // Only once there is added time to take back.
+            KeyButton {
+              visible: root.extraMs > 0
+              key: "↓"
+              text: "−20 s"
+              onActivated: root.extend(-1)
             }
           }
         }

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Mpris
 import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
@@ -29,6 +30,8 @@ Item {
   property int breakSeconds: 20
   property bool strict: false
   property bool sound: false
+  property bool pauseMedia: false
+  property var pausedPlayers: []
 
   // Handed over in the summon payload so the overlay writes to the same file
   // the bar widget reads. Defaulted so `omarchy-shell shell summon
@@ -140,12 +143,14 @@ Item {
     root.breakSeconds = Model.breakSeconds(payload.seconds)
     root.strict = payload.strict === true
     root.sound = payload.sound === true
+    root.pauseMedia = payload.pauseMedia === true
     if (payload.statePath) root.statePath = String(payload.statePath)
 
     root.extraMs = 0
     root.startedAt = Date.now()
     root.now = root.startedAt
     root.opened = true
+    if (root.pauseMedia) root.pausePlayingMedia()
     stateFile.reload()
   }
 
@@ -169,11 +174,45 @@ Item {
     if (!root.opened) return
     root.opened = false
     root.recordOutcome(outcome)
+    root.resumePausedMedia()
     // Only a break that ran out says "look back now". A skip was a key the
     // user just pressed, so they already know. Ahead of dismiss(), which may
     // tear this surface down before the next line runs.
     if (outcome === "taken" && root.sound) root.chime()
     root.dismiss()
+  }
+
+  // Track only the players we paused so a break never unpauses something the
+  // user had already paused beforehand.
+  function pausePlayingMedia() {
+    var paused = []
+    var players = Mpris.players ? Mpris.players.values : []
+    for (var i = 0; i < players.length; i++) {
+      var p = players[i]
+      if (!p || !p.isPlaying) continue
+      var dbus = String(p.dbusName || "")
+      if (dbus.indexOf("playerctld") !== -1) continue
+      if (p.canPause) {
+        p.pause()
+        paused.push(p)
+      } else if (p.canTogglePlaying) {
+        p.togglePlaying()
+        paused.push(p)
+      }
+    }
+    root.pausedPlayers = paused
+  }
+
+  function resumePausedMedia() {
+    var list = root.pausedPlayers
+    root.pausedPlayers = []
+    if (!list || list.length === 0) return
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i]
+      if (!p || p.isPlaying) continue
+      if (p.canPlay) p.play()
+      else if (p.canTogglePlaying) p.togglePlaying()
+    }
   }
 
   // The freedesktop theme ships with every desktop that has PipeWire, so this

@@ -28,6 +28,7 @@
       "pauseInFullscreen": false,
       "strictMode": false,
       "soundOnBreakEnd": false,
+      "pauseMedia": false,
       "preNotifySeconds": 0,
       "showCountdown": true
     },
@@ -92,6 +93,13 @@
         "type": "boolean",
         "label": "Sound when a break ends",
         "description": "Play a short chime when the break screen runs out, so you know to look back.",
+        "defaultValue": false
+      },
+      {
+        "key": "pauseMedia",
+        "type": "boolean",
+        "label": "Pause media during break",
+        "description": "Pause playing video and audio (via MPRIS) when a break starts, and resume it when the break ends.",
         "defaultValue": false
       },
       {

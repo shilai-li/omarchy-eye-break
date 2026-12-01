@@ -32,6 +32,7 @@ BarWidget {
   readonly property bool pauseInFullscreen: Model.boolSetting(setting("pauseInFullscreen", false), false)
   readonly property bool strictMode: Model.boolSetting(setting("strictMode", false), false)
   readonly property bool soundOnBreakEnd: Model.boolSetting(setting("soundOnBreakEnd", false), false)
+  readonly property bool pauseMedia: Model.boolSetting(setting("pauseMedia", false), false)
   readonly property int preNotifySeconds: Model.preNotifySeconds(setting("preNotifySeconds", 0))
   readonly property bool showCountdown: Model.boolSetting(setting("showCountdown", true), true)
 
@@ -220,6 +221,7 @@ BarWidget {
       seconds: root.breakSeconds,
       strict: root.strictMode,
       sound: root.soundOnBreakEnd,
+      pauseMedia: root.pauseMedia,
       statePath: root.statePath
     })) === true
 

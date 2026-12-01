@@ -154,6 +154,7 @@ Editable from **Setup → Bar**, or by hand in the widget's entry under
 | `pauseInFullscreen` | `false` | don't interrupt a fullscreen window; retried a minute later |
 | `strictMode` | `false` | remove the skip key from the break screen |
 | `soundOnBreakEnd` | `false` | chime when a break runs out |
+| `pauseMedia` | `false` | pause playing video/audio during a break and resume afterward |
 | `preNotifySeconds` | `0` | seconds of warning as a desktop notification; `0` is off |
 
 Every value is clamped rather than rejected — a hand-edited `0` gives you the

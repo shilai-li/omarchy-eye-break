@@ -46,6 +46,7 @@ BarWidget {
 
   property var state: Model.defaultState(Date.now())
   property real now: Date.now()
+  property real bootTimeMs: 0
 
   // Set when there was no file to read. The first tick seeds one, by which
   // point the bar has been injected and the writer election is honest.
@@ -124,12 +125,29 @@ BarWidget {
   // ---- The scheduler. Runs once a second on the writing instance; every
   //      other instance falls out after refreshing `now`.
   function tick() {
-    root.now = Date.now()
+    var prevNow = root.now
+    var at = Date.now()
+    root.now = at
     if (!root.amWriter()) return
 
     if (root.stateSeedNeeded) {
       root.stateSeedNeeded = false
       root.commit(Model.startCycle(root.state, root.now))
+      return
+    }
+
+    // A cycle from before the current OS boot belongs to the previous session;
+    // start fresh on login instead of firing a break right after reboot.
+    if (Model.isFromPreviousBoot(root.state, root.bootTimeMs)) {
+      root.commit(Model.startCycle(root.state, root.now))
+      return
+    }
+
+    // A large jump between 1-second ticks means the machine was suspended.
+    // Time spent asleep is not screen time, so exclude it from the cycle.
+    if (root.stateLoaded && !Model.isPaused(root.state) && !Model.isBreaking(root.state)
+        && at - prevNow > Model.SUSPEND_GAP_MS) {
+      root.commit(Model.excludeSuspend(root.state, at - prevNow - 1000, root.intervalMs, at))
       return
     }
 
@@ -361,11 +379,17 @@ BarWidget {
   }
 
   // The state directory is ours alone, so creating it is a one-shot at
-  // startup rather than something every write has to check.
+  // startup rather than something every write has to check. Reading btime here
+  // guarantees bootTimeMs is known before stateFile loads.
   Process {
     id: ensureDirProc
-    command: ["mkdir", "-p", root.stateDir]
-    onExited: Qt.callLater(function() { stateFile.reload() })
+    command: ["bash", "-c", "mkdir -p \"$1\" && awk '/^btime /{print $2}' /proc/stat", "_", root.stateDir]
+    stdout: StdioCollector { id: bootTimeOut; waitForEnd: true }
+    onExited: {
+      var sec = Number(String(bootTimeOut.text || "").trim())
+      if (isFinite(sec) && sec > 0) root.bootTimeMs = sec * 1000
+      Qt.callLater(function() { stateFile.reload() })
+    }
   }
 
   FileView {

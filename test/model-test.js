@@ -266,6 +266,18 @@ check("a suspended machine goes stale instead of firing on wake", () => {
   ok(M.isStale(s, INTERVAL, T0 + 8 * HOUR), "an overnight suspend is stale")
 })
 
+check("a cycle from a previous OS boot is detected, while shell restarts survive", () => {
+  const boot = T0 + 23 * MIN
+  const running = M.startCycle(M.defaultState(T0), T0)
+  ok(M.isFromPreviousBoot(running, boot), "running cycle from previous boot")
+  ok(M.isFromPreviousBoot(M.pause(running, T0 + MIN, "idle"), boot), "idle pause from previous boot")
+  ok(M.isFromPreviousBoot(M.beginBreak(running, T0 + INTERVAL), boot), "break from previous boot")
+  ok(!M.isFromPreviousBoot(M.pause(running, T0 + MIN, "manual"), boot), "manual pause is preserved")
+  ok(!M.isFromPreviousBoot(M.startCycle(running, boot), boot), "same-boot cycle survives shell restart")
+  ok(!M.isFromPreviousBoot(M.startCycle(running, boot + MIN), boot), "later cycle survives shell restart")
+  ok(!M.isFromPreviousBoot(running, 0), "missing boot time degrades gracefully")
+})
+
 check("postponing pushes the cycle without touching history", () => {
   let s = M.recordBreak(M.defaultState(T0), "taken", T0)
   const before = s.history.length
@@ -273,6 +285,17 @@ check("postponing pushes the cycle without touching history", () => {
   eq(M.remainingMs(s, INTERVAL, T0 + INTERVAL), MIN, "a minute back on the clock")
   eq(s.history.length, before, "history untouched")
   eq(M.postpone(s, -5), s, "a nonsense delay is a no-op")
+})
+
+check("suspend time is excluded for short sleeps and resets after a full cycle", () => {
+  const s = M.startCycle(M.defaultState(T0), T0)
+  // Worked 19 minutes, suspended 3 minutes: remaining must stay 1 minute, not fire.
+  const afterShort = M.excludeSuspend(s, 3 * MIN, INTERVAL, T0 + 22 * MIN)
+  eq(M.remainingMs(afterShort, INTERVAL, T0 + 22 * MIN), MIN, "3m suspend excluded")
+  ok(!M.isDue(afterShort, INTERVAL, T0 + 22 * MIN), "does not fire on wake")
+  // Suspended for at least a full interval: starts a fresh cycle.
+  const afterLong = M.excludeSuspend(s, INTERVAL, INTERVAL, T0 + 25 * MIN)
+  eq(M.remainingMs(afterLong, INTERVAL, T0 + 25 * MIN), INTERVAL, "full-cycle suspend resets")
 })
 
 check("togglePause round-trips", () => {

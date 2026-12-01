@@ -27,6 +27,10 @@ var HISTORY_LIMIT = 600
 // be interrupting the wrong moment.
 var STALE_GRACE_MS = 5 * MS_PER_MINUTE
 
+// Normal ticks arrive once a second. A jump this large between ticks means the
+// machine was suspended, and time spent asleep is not screen time.
+var SUSPEND_GAP_MS = 15000
+
 // A presence probe's timeout is one second. A notification created while the
 // seat is already idle stays not-idle until that timeout passes, so "quiet"
 // is only evidence of input once this wait has elapsed without an idle report.
@@ -224,6 +228,16 @@ function isBreaking(state) { return !!state && state.breakStartedAt > 0 }
 function isDue(state, intervalMs, now) { return elapsedMs(state, now) >= intervalMs }
 function isStale(state, intervalMs, now) { return elapsedMs(state, now) - intervalMs > STALE_GRACE_MS }
 
+// A cycle started before the current OS boot belongs to a previous session.
+// Unlike a shell restart (which happens within the same boot and preserves the
+// countdown), a reboot starts a fresh cycle instead of firing on login.
+function isFromPreviousBoot(state, bootTimeMs) {
+  var boot = sanitizeTime(bootTimeMs, 0)
+  if (!state || boot <= 0) return false
+  if (state.pausedBy === "manual") return false
+  return sanitizeTime(state.cycleStartedAt, 0) < boot
+}
+
 // A break overlay that never reported back — the shell was killed mid-break,
 // or the plugin reloaded under it. Without this the widget would sit on
 // "on break" forever and never schedule again.
@@ -394,6 +408,19 @@ function postpone(state, ms) {
   if (!isFinite(delay) || delay <= 0) return state
   var next = cloneState(state)
   next.cycleStartedAt += delay
+  return next
+}
+
+// Time spent suspended is never screen time. Short sleeps are excluded via
+// pausedAccumMs so the countdown resumes where it left off; sleeping for at
+// least a full cycle starts a fresh one.
+function excludeSuspend(state, gapMs, intervalMs, now) {
+  if (!state || isPaused(state) || isBreaking(state)) return state
+  var gap = Number(gapMs)
+  if (!isFinite(gap) || gap <= 0) return state
+  if (intervalMs > 0 && gap >= intervalMs) return startCycle(state, now)
+  var next = cloneState(state)
+  next.pausedAccumMs += gap
   return next
 }
 
@@ -628,6 +655,7 @@ if (typeof module !== "undefined") {
     MS_PER_HOUR: MS_PER_HOUR,
     MS_PER_DAY: MS_PER_DAY,
     STALE_GRACE_MS: STALE_GRACE_MS,
+    SUSPEND_GAP_MS: SUSPEND_GAP_MS,
     IDLE_PROBE_WAIT_MS: IDLE_PROBE_WAIT_MS,
     BREAK_KEY_GRACE_MS: BREAK_KEY_GRACE_MS,
     BREAK_STEP_MS: BREAK_STEP_MS,
@@ -650,6 +678,7 @@ if (typeof module !== "undefined") {
     isBreaking: isBreaking,
     isDue: isDue,
     isStale: isStale,
+    isFromPreviousBoot: isFromPreviousBoot,
     isBreakAbandoned: isBreakAbandoned,
     statusOf: statusOf,
     urgency: urgency,
@@ -663,6 +692,7 @@ if (typeof module !== "undefined") {
     beginBreak: beginBreak,
     recordBreak: recordBreak,
     postpone: postpone,
+    excludeSuspend: excludeSuspend,
     breakKeyLive: breakKeyLive,
     stepBreakExtra: stepBreakExtra,
     clearHistory: clearHistory,

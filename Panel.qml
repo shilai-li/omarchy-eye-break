@@ -44,6 +44,7 @@ Panel {
   readonly property real breakMs: breakSeconds * 1000
   readonly property bool pauseWhenIdle: host ? host.pauseWhenIdle : true
   readonly property int idleGraceSeconds: host ? host.idleGraceSeconds : 300
+  readonly property bool resumeOnReboot: host ? host.resumeOnReboot : true
   readonly property bool pauseInFullscreen: host ? host.pauseInFullscreen : false
   readonly property bool strictMode: host ? host.strictMode : false
   readonly property bool soundOnBreakEnd: host ? host.soundOnBreakEnd : false
@@ -96,7 +97,9 @@ Panel {
   readonly property string pausedCaption: Model.formatCountdown(remainingMs) + " left in this cycle"
   readonly property string pausedNote: status === "idle"
     ? "The clock stopped when you went idle. It starts again on its own when you come back."
-    : "Nothing counts while it is paused, and coming back to the keyboard will not resume it."
+    : root.resumeOnReboot
+      ? "Nothing counts while it is paused. It stays paused until you resume it, or until your next reboot."
+      : "Nothing counts while it is paused, and coming back to the keyboard will not resume it."
 
   readonly property string timerStatus: {
     if (status === "break") return "On break"
@@ -110,9 +113,11 @@ Panel {
     return "After " + (s % 60 === 0 ? (s / 60) + " min" : s + " s")
   }
 
-  readonly property var keyHints: collapsed
-    ? [["p", "resume"], ["i", "idle pause"], ["esc", "close"]]
-    : [["↑↓", "move"], ["←→", "adjust"], ["p", "pause"], ["b", "break now"], ["r", "clear"], ["esc", "close"]]
+  readonly property var keyHintColumns: collapsed
+    ? [[["p", "resume"]], [["i", "idle pause"]], [["esc", "close"]]]
+    : [[["↑↓", "move"], ["b", "break"]],
+       [["←→", "adjust"], ["r", "clear"]],
+       [["p", "pause"], ["esc", "close"]]]
 
   // ---- Keyboard cursor. Up and down walk the rows on screen, in the order
   //      they are drawn; enter and space act on the one under the cursor.
@@ -124,7 +129,6 @@ Panel {
     if (root.collapsed) return rows
     rows.push("interval", "breakLength", "fullscreen", "strict", "sound", "media", "breakNow")
     if (!root.strictMode) rows.push("skip")
-    rows.push("clear")
     return rows
   }
   readonly property string cursorRow: cursorRows[Math.min(cursor, cursorRows.length - 1)]
@@ -205,7 +209,6 @@ Panel {
     else if (row === "media") root.flipFlag("pauseMedia", root.pauseMedia)
     else if (row === "breakNow") root.breakNow()
     else if (row === "skip") root.act("skipCycle")
-    else if (row === "clear") root.act("resetHistory")
   }
 
   // Taking a break from the panel closes it, so the overlay has the screen.
@@ -295,6 +298,7 @@ Panel {
     property string label: ""
     property string status: ""
     property string glyph: ""
+    property string tooltip: ""
     property bool on: false
     signal activated()
 
@@ -306,6 +310,7 @@ Panel {
     accent: Commons.Color.accent
 
     MouseArea {
+      id: tileMouse
       anchors.fill: parent
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
@@ -314,6 +319,12 @@ Panel {
         root.cursorTo(tile.rowName)
         tile.activated()
       }
+    }
+
+    PanelToolTip {
+      visible: tile.tooltip.length > 0 && tileMouse.containsMouse
+      text: tile.tooltip
+      fontFamily: root.contentFontFamily
     }
 
     Row {
@@ -355,6 +366,7 @@ Panel {
     property string rowName: ""
     property string glyph: ""
     property string text: ""
+    property string tooltip: ""
     signal activated()
 
     height: root.rowHeight + Style.space(6)
@@ -365,6 +377,7 @@ Panel {
     accent: Commons.Color.accent
 
     MouseArea {
+      id: actionMouse
       anchors.fill: parent
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
@@ -373,6 +386,12 @@ Panel {
         root.cursorTo(action.rowName)
         action.activated()
       }
+    }
+
+    PanelToolTip {
+      visible: action.tooltip.length > 0 && actionMouse.containsMouse
+      text: action.tooltip
+      fontFamily: root.contentFontFamily
     }
 
     Row {
@@ -505,6 +524,7 @@ Panel {
     property string label: ""
     property string unit: ""
     property string glyph: ""
+    property string tooltip: ""
     property alias minimum: capsule.minimum
     property alias maximum: capsule.maximum
     property alias step: capsule.step
@@ -521,7 +541,14 @@ Panel {
     fill: root.hoverFill
 
     HoverHandler {
+      id: blockHover
       onHoveredChanged: if (hovered) root.cursorTo(block.rowName)
+    }
+
+    PanelToolTip {
+      visible: block.tooltip.length > 0 && blockHover.hovered && !capsule.dragging
+      text: block.tooltip
+      fontFamily: root.contentFontFamily
     }
 
     Column {
@@ -569,11 +596,12 @@ Panel {
   component KeyHint: Row {
     id: keyHint
     required property var modelData
-    spacing: Style.space(4)
+    property real minKeyWidth: 0
+    spacing: Style.space(6)
 
     Rectangle {
       anchors.verticalCenter: parent.verticalCenter
-      width: keyText.implicitWidth + Style.space(8)
+      width: Math.max(keyHint.minKeyWidth, keyText.implicitWidth + Style.space(8))
       height: keyText.implicitHeight + Style.space(2)
       radius: root.rounded ? Style.space(4) : 0
       color: root.quietFill
@@ -824,6 +852,11 @@ Panel {
               glyph: "\u{F051B}"
               on: !root.collapsed
               status: root.timerStatus
+              tooltip: root.collapsed
+                ? "Resume the countdown (p)"
+                : root.resumeOnReboot
+                  ? "Pause until resumed or reboot (p)"
+                  : "Pause the countdown (p)"
               onActivated: root.act("togglePause")
             }
             PowerTile {
@@ -833,6 +866,7 @@ Panel {
               glyph: "\u{F0594}"
               on: root.pauseWhenIdle
               status: root.idleStatus
+              tooltip: "Stop the clock when you step away.\nAway for a full interval counts as a break (i)"
               onActivated: root.flipFlag("pauseWhenIdle", root.pauseWhenIdle)
             }
           }
@@ -1003,6 +1037,7 @@ Panel {
               label: "Every"
               unit: "min"
               glyph: "\u{F051B}"
+              tooltip: "Minutes of screen time between breaks (+ / -)"
               minimum: 5
               maximum: 120
               step: 5
@@ -1014,6 +1049,7 @@ Panel {
               label: "Look away for"
               unit: "sec"
               glyph: "\u{F0208}"
+              tooltip: "Seconds to look 20 feet away ([ / ])"
               minimum: 5
               maximum: 120
               step: 5
@@ -1035,6 +1071,7 @@ Panel {
               glyph: "\u{F0293}"
               on: root.pauseInFullscreen
               status: root.pauseInFullscreen ? "Waits for it" : "Interrupts"
+              tooltip: "Wait instead of interrupting a fullscreen window (f)"
               onActivated: root.flipFlag("pauseInFullscreen", root.pauseInFullscreen)
             }
             PowerTile {
@@ -1044,6 +1081,7 @@ Panel {
               glyph: "\u{F033E}"
               on: root.strictMode
               status: root.strictMode ? "No skipping" : "Off"
+              tooltip: "Remove the skip button and key from the break screen (m)"
               onActivated: root.flipFlag("strictMode", root.strictMode)
             }
           }
@@ -1061,6 +1099,7 @@ Panel {
               glyph: "\u{F057E}"
               on: root.soundOnBreakEnd
               status: root.soundOnBreakEnd ? "Chimes on end" : "Silent"
+              tooltip: "Play a chime when the break ends (a)"
               onActivated: root.flipFlag("soundOnBreakEnd", root.soundOnBreakEnd)
             }
             PowerTile {
@@ -1070,12 +1109,13 @@ Panel {
               glyph: "\u{F03E4}"
               on: root.pauseMedia
               status: root.pauseMedia ? "Pauses on break" : "Keeps playing"
+              tooltip: "Pause playing media during a break and resume after (v)"
               onActivated: root.flipFlag("pauseMedia", root.pauseMedia)
             }
           }
 
-          // ---- Actions. Skip drops out in strict mode, so the row divides by
-          //      one fewer then.
+          // ---- Actions. Skip drops out in strict mode, so Break now takes the
+          //      full row then.
           Row {
             id: actionRow
             width: parent.width
@@ -1083,14 +1123,14 @@ Panel {
             spacing: Style.space(8)
 
             readonly property int wide: root.strictMode ? 1 : 2
-            readonly property real iconWidth: root.rowHeight + Style.space(6)
-            readonly property real wideWidth: (width - iconWidth - spacing * wide) / wide
+            readonly property real wideWidth: (width - spacing * (wide - 1)) / wide
 
             ActionButton {
               width: actionRow.wideWidth
               rowName: "breakNow"
               glyph: "\u{F0208}"
               text: "Break now"
+              tooltip: "Start a break right now (b)"
               onActivated: root.breakNow()
             }
             ActionButton {
@@ -1099,13 +1139,8 @@ Panel {
               rowName: "skip"
               glyph: "\u{F04AD}"
               text: "Skip"
+              tooltip: "Skip this cycle and start a fresh countdown (s)"
               onActivated: root.act("skipCycle")
-            }
-            ActionButton {
-              width: actionRow.iconWidth
-              rowName: "clear"
-              glyph: "\u{F09E7}"
-              onActivated: root.act("resetHistory")
             }
           }
 
@@ -1115,13 +1150,53 @@ Panel {
             strength: 0.08
           }
 
-          Flow {
+          // Three columns distributed across the full panel width: left flush
+          // left, middle centered, right flush right, with equal-width keycaps
+          // so labels align vertically down each column.
+          Item {
+            id: hintBar
             width: parent.width
-            spacing: Style.space(10)
+            height: Math.max(hintCol0.implicitHeight, hintCol1.implicitHeight, hintCol2.implicitHeight)
 
-            Repeater {
-              model: root.keyHints
-              delegate: KeyHint {}
+            readonly property real keyWidth: Math.ceil(escMeasure.width) + Style.space(8)
+
+            TextMetrics {
+              id: escMeasure
+              font.family: root.contentFontFamily
+              font.pixelSize: Style.font.caption
+              font.bold: true
+              text: "esc"
+            }
+
+            Column {
+              id: hintCol0
+              anchors.left: parent.left
+              spacing: Style.space(6)
+
+              Repeater {
+                model: root.keyHintColumns[0]
+                delegate: KeyHint { minKeyWidth: hintBar.keyWidth }
+              }
+            }
+            Column {
+              id: hintCol1
+              anchors.horizontalCenter: parent.horizontalCenter
+              spacing: Style.space(6)
+
+              Repeater {
+                model: root.keyHintColumns[1]
+                delegate: KeyHint { minKeyWidth: hintBar.keyWidth }
+              }
+            }
+            Column {
+              id: hintCol2
+              anchors.right: parent.right
+              spacing: Style.space(6)
+
+              Repeater {
+                model: root.keyHintColumns[2]
+                delegate: KeyHint { minKeyWidth: hintBar.keyWidth }
+              }
             }
           }
         }

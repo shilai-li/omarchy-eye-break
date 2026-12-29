@@ -269,10 +269,15 @@ check("a suspended machine goes stale instead of firing on wake", () => {
 check("a cycle from a previous OS boot is detected, while shell restarts survive", () => {
   const boot = T0 + 23 * MIN
   const running = M.startCycle(M.defaultState(T0), T0)
+  const manualBefore = M.pause(running, T0 + MIN, "manual")
+  const manualAfter = M.pause(running, boot + MIN, "manual")
   ok(M.isFromPreviousBoot(running, boot), "running cycle from previous boot")
   ok(M.isFromPreviousBoot(M.pause(running, T0 + MIN, "idle"), boot), "idle pause from previous boot")
   ok(M.isFromPreviousBoot(M.beginBreak(running, T0 + INTERVAL), boot), "break from previous boot")
-  ok(!M.isFromPreviousBoot(M.pause(running, T0 + MIN, "manual"), boot), "manual pause is preserved")
+  ok(!M.isFromPreviousBoot(manualBefore, boot), "manual pause preserved when resumeOnReboot is omitted")
+  ok(!M.isFromPreviousBoot(manualBefore, boot, false), "manual pause preserved when resumeOnReboot is off")
+  ok(M.isFromPreviousBoot(manualBefore, boot, true), "manual pause from previous boot clears when resumeOnReboot is on")
+  ok(!M.isFromPreviousBoot(manualAfter, boot, true), "manual pause in the current boot survives")
   ok(!M.isFromPreviousBoot(M.startCycle(running, boot), boot), "same-boot cycle survives shell restart")
   ok(!M.isFromPreviousBoot(M.startCycle(running, boot + MIN), boot), "later cycle survives shell restart")
   ok(!M.isFromPreviousBoot(running, 0), "missing boot time degrades gracefully")

@@ -231,10 +231,15 @@ function isStale(state, intervalMs, now) { return elapsedMs(state, now) - interv
 // A cycle started before the current OS boot belongs to a previous session.
 // Unlike a shell restart (which happens within the same boot and preserves the
 // countdown), a reboot starts a fresh cycle instead of firing on login.
-function isFromPreviousBoot(state, bootTimeMs) {
+// A manual pause from a previous boot also clears when `resumeOnReboot` is on,
+// so pausing for a meeting does not leave reminders off for days.
+function isFromPreviousBoot(state, bootTimeMs, resumeOnReboot) {
   var boot = sanitizeTime(bootTimeMs, 0)
   if (!state || boot <= 0) return false
-  if (state.pausedBy === "manual") return false
+  if (state.pausedBy === "manual") {
+    if (!resumeOnReboot) return false
+    return sanitizeTime(state.pausedAt, 0) < boot
+  }
   return sanitizeTime(state.cycleStartedAt, 0) < boot
 }
 

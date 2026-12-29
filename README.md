@@ -92,7 +92,7 @@ clock runs, capsules that fill for amounts.
   keys or roll the wheel over. A drag writes once, when you let go.
 - **Fullscreen and Strict.** Two more tiles.
 - **Sound.** A full-width tile: chime when a break runs out, or stay silent.
-- **Break now, Skip, clear history.** Skip is hidden in strict mode.
+- **Break now, Skip.** Skip is hidden in strict mode. Press `r` to clear history.
 
 While the timer is off the panel shrinks to the countdown card, the two tiles
 and a note about what resumes it. Nothing else in it does anything then.
@@ -151,6 +151,7 @@ Editable from **Setup → Bar**, or by hand in the widget's entry under
 | `showCountdown` | `true` | show `mm:ss` in the bar, or just the glyph |
 | `pauseWhenIdle` | `true` | stop the clock when you step away |
 | `idleGraceSeconds` | `300` | seconds without input before you count as away (10–3600) |
+| `resumeOnReboot` | `true` | automatically resume a manual pause after rebooting |
 | `pauseInFullscreen` | `false` | don't interrupt a fullscreen window; retried a minute later |
 | `strictMode` | `false` | remove the skip key from the break screen |
 | `soundOnBreakEnd` | `false` | chime when a break runs out |

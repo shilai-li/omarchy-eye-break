@@ -29,6 +29,7 @@ BarWidget {
   readonly property int breakSeconds: Model.breakSeconds(setting("breakSeconds", 20))
   readonly property bool pauseWhenIdle: Model.boolSetting(setting("pauseWhenIdle", true), true)
   readonly property int idleGraceSeconds: Model.idleGraceSeconds(setting("idleGraceSeconds", 300))
+  readonly property bool resumeOnReboot: Model.boolSetting(setting("resumeOnReboot", true), true)
   readonly property bool pauseInFullscreen: Model.boolSetting(setting("pauseInFullscreen", false), false)
   readonly property bool strictMode: Model.boolSetting(setting("strictMode", false), false)
   readonly property bool soundOnBreakEnd: Model.boolSetting(setting("soundOnBreakEnd", false), false)
@@ -138,7 +139,7 @@ BarWidget {
 
     // A cycle from before the current OS boot belongs to the previous session;
     // start fresh on login instead of firing a break right after reboot.
-    if (Model.isFromPreviousBoot(root.state, root.bootTimeMs)) {
+    if (Model.isFromPreviousBoot(root.state, root.bootTimeMs, root.resumeOnReboot)) {
       root.commit(Model.startCycle(root.state, root.now))
       return
     }

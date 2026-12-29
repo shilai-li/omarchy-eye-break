@@ -25,6 +25,7 @@
       "breakSeconds": 20,
       "pauseWhenIdle": true,
       "idleGraceSeconds": 300,
+      "resumeOnReboot": true,
       "pauseInFullscreen": false,
       "strictMode": false,
       "soundOnBreakEnd": false,
@@ -73,6 +74,13 @@
         "defaultValue": 300,
         "min": 10,
         "max": 3600
+      },
+      {
+        "key": "resumeOnReboot",
+        "type": "boolean",
+        "label": "Resume after reboot",
+        "description": "Automatically resume a manual pause after restarting your computer, so you don't forget to turn reminders back on.",
+        "defaultValue": true
       },
       {
         "key": "pauseInFullscreen",
